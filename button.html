@@ -1,0 +1,46 @@
+<html>
+  <head>
+    <style>
+.btn { font-size: 20px; }
+    </style>
+    <script>
+// render system
+let renderNodes = [];
+function render() {
+  for (let r = 0; r < renderNodes.length; r++) {
+    renderNodes[r]();
+  }
+}
+// state variables
+let count = 0;
+
+// onready eventlisteners and component render functions
+document.addEventListener("DOMContentLoaded", () => {
+  const addBtn = document.getElementById("add");
+  addBtn.addEventListener("click", e => {
+    count += 1;
+    render();
+  });
+
+  const subBtn = document.getElementById("subtract");
+  subBtn.addEventListener("click", e => {
+    count -= 1;
+    render();
+  });
+
+  const countSpan = document.getElementById("count");
+  function countDisplayFn() {
+    countSpan.textContent = ""+count;
+  };
+  renderNodes.push(countDisplayFn);
+
+  render();
+});
+    </script>
+  </head>
+  <body>
+    <button id="subtract" class="btn">-</button>
+    <span id="count"></span>
+    <button id="add" class="btn">+</button>
+  </body>
+</html>

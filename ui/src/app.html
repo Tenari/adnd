@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+	<head>
+    <style>
+body { font-family: Luminari, fantasy; margin: 0; padding: 0; background-color: #eee; }
+p { font-family: fantasy; }
+li { font-family: Trebuchet MS, sans-serif; }
+.frame-corner {
+  background-image: url("frame.png");
+  height: 60px;
+  width: 60px;
+  background-size: cover;
+  position: fixed;
+  top: 0;
+  left: 0;
+}
+.frame-corner.top-right {
+  transform: scaleX(-1);
+  left: unset;
+  right: 0;
+}
+.frame-corner.bottom-right {
+  transform: scaleX(-1) scaleY(-1);
+  left: unset;
+  top: unset;
+  bottom: 0;
+  right: 0;
+}
+.frame-corner.bottom-left {
+  transform: scaleY(-1);
+  top: unset;
+  bottom: 0;
+}
+.hex-row {
+    display: flex;
+    margin-top: 1px;
+}
+.hex-row.even {
+    margin-left: 53px;
+}
+.hex:before {
+    content: " ";
+    width: 0; height: 0;
+    border-bottom: 30px solid black;
+    border-left: 52px solid transparent;
+    border-right: 52px solid transparent;
+    position: absolute;
+    top: -30px;
+}
+.hex {
+    margin-right: 1px;
+    margin-top: 30px;
+    width: 104px;
+    height: 60px;
+    background-color: black;
+    position: relative;
+}
+.hex:after {
+    content: "";
+    width: 0;
+    position: absolute;
+    bottom: -30px;
+    border-top: 30px solid black;
+    border-left: 52px solid transparent;
+    border-right: 52px solid transparent;
+}
+.hex.plain:before {border-bottom-color: #999f86;}
+.hex.plain {background-color: #999f86;}
+.hex.plain:after {border-top-color: #999f86;}
+.hex.scrub:before {border-bottom-color: #865a2c;}
+.hex.scrub {background-color: #865a2c;}
+.hex.scrub:after {border-top-color: #865a2c;}
+.hex.forest:before {border-bottom-color: #3c4c14;}
+.hex.forest {background-color: #3c4c14;}
+.hex.forest:after {border-top-color: #3c4c14;}
+.hex.rough:before {border-bottom-color: #85655b;}
+.hex.rough {background-color: #85655b;}
+.hex.rough:after {border-top-color: #85655b;}
+.hex.desert:before {border-bottom-color: #d4b68f;}
+.hex.desert {background-color: #d4b68f;}
+.hex.desert:after {border-top-color: #d4b68f;}
+.hex.hills:before {border-bottom-color: #6c6;}
+.hex.hills {background-color: #6c6;}
+.hex.hills:after {border-top-color: #6c6;}
+.hex.mountain:before {border-bottom-color: #838480;}
+.hex.mountain {background-color: #838480;}
+.hex.mountain:after {border-top-color: #838480;}
+.hex.marsh:before {border-bottom-color: #7E8771;}
+.hex.marsh {background-color: #7E8771;}
+.hex.marsh:after {border-top-color: #7E8771;}
+.hex.invisible:before {border-bottom-color: transparent;}
+.hex.invisible {background-color: transparent;}
+.hex.invisible:after {border-top-color: transparent;}
+div.main-content { width: 800px; margin-left: auto; margin-right: auto; background-color: white; margin-top: 30px; min-height: 500px; padding: 10px 20px 0 20px; }
+    </style>
+		<meta charset="utf-8" />
+		<link rel="icon" href="%sveltekit.assets%/favicon.png" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		%sveltekit.head%
+	</head>
+	<body data-sveltekit-preload-data="hover">
+    <div class="frame-corner"></div>
+    <div class="frame-corner top-right"></div>
+    <div class="frame-corner bottom-right"></div>
+    <div class="frame-corner bottom-left"></div>
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

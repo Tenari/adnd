@@ -1,0 +1,1063 @@
+<html>
+  <head>
+<style>
+body { font-family: Luminari, fantasy; margin: 0; padding: 0; background-color: #eee; }
+p { font-family: fantasy; }
+li { font-family: Trebuchet MS, sans-serif; }
+div.main-content { width: 800px; margin-left: auto; margin-right: auto; background-color: white; margin-top: 30px; min-height: 500px; padding: 10px 20px 0 20px; }
+.hide { display: none; }
+.rolled-score:hover { background-color: yellow; cursor: pointer; }
+.rolled-score.selected { color: white; background-color: green; }
+.rolled-score.assigned { text-decoration: line-through; }
+.ability-score:hover { background-color: yellow; cursor: pointer; }
+.assigned-score { font-weight: bold; }
+#race_details>div { width: 30%; margin-right: 10px; }
+</style>
+
+<script>
+// render system
+let renderNodes = [];
+function render() {
+  for (let r = 0; r < renderNodes.length; r++) {
+    renderNodes[r]();
+  }
+}
+
+// state variables
+let state = {
+  step: 1,
+  name: '',
+  gender: 'male',
+  scores: [],
+  originalRolls: [],
+  scoresRolled: false,
+  currentlySelectedScore: null,
+  abilityAssignment: {
+    'str': null,
+    'dex': null,
+    'con': null,
+    'int': null,
+    'wis': null,
+    'cha': null,
+  },
+  race: 'human',
+  klass: '',
+};
+// constants
+const GENDERS = {male: 'Male', female: 'Female'};
+const CLASS_NAMES = {
+  cleric: 'Cleric',
+  druid: 'Druid',
+  fighter: 'Fighter',
+  paladin: 'Paladin',
+  ranger: 'Ranger',
+  magic: 'Magic-User',
+  illusionist: 'Illusionist',
+  thief: 'Thief',
+  assassin: 'Assassin',
+  monk: 'Monk',
+};
+const ABILITY_NAMES = {
+  str: 'STRENGTH',
+  con: 'CONSTITUTION',
+  dex: 'DEXTERITY',
+  'int': "INTELLIGENCE",
+  wis: "WISDOM",
+  cha: "CHARISMA",
+};
+const RACE_NAMES = {
+  dwarf: 'Dwarf',
+  elf: 'Elf',
+  halfling: 'Halfling',
+  gnome: "Gnome",
+  half_elf: "Half-Elf",
+  half_orc: "Half-Orc",
+  human: "Human"
+};
+const RACE_BONUS = {
+  dwarf: { con: 1, cha: -1 },
+  elf: { dex: 1, con: -1 },
+  half_orc: { str: 1, con: 1, cha: -2 },
+  halfling: { str: -1, dex: 1 },
+};
+const RACE_ABILITY_LIMITS = {
+  dwarf: {
+    str: { min: 8, max: {
+      female: 17, male: 18,
+    } },
+    dex: { max: 17 },
+    cha: { max: 16 },
+    con: { min: 12 },
+  },
+  elf: {
+    str: { max: {
+      female: 16, male: 18,
+    } },
+    int: { min: 8 },
+    dex: { min: 7 },
+    cha: { min: 8 },
+    con: { min: 6 },
+  },
+  gnome: {
+    str: { min: 6, max: {
+      female: 15, male: 18,
+    } },
+    int: { min: 7 },
+    con: { min: 8 },
+  },
+  half_elf: {
+    str: { max: {
+      female: 17, male: 18,
+    } },
+    int: { min: 4 },
+    dex: { min: 6 },
+    con: { min: 6 },
+  },
+  halfling: {
+    str: { min: 6, max: {
+      female: 14, male: 17,
+    } },
+    int: { min: 6 },
+    wis: { max: 17 },
+    dex: { min: 8 },
+    con: { min: 10 },
+  },
+  half_orc: {
+    str: { min: 6 },
+    int: { max: 17 },
+    wis: { max: 14 },
+    dex: { max: 14 },
+    cha: { max: 12 },
+    con: { min: 13 },
+  },
+  human: {},
+};
+const RACE_ALLOWED_CLASSES = {
+  dwarf: {
+    fighter: 9,
+    thief: 0, // 0 = unlimited level cap
+    assassin: 9,
+  },
+  elf: {
+    fighter: 7,
+    magic: 11,
+    thief: 0,
+    assassin: 10,
+  },
+  gnome: {
+    fighter: 6,
+    illusionist: 7,
+    thief: 0,
+    assassin: 8,
+  },
+  half_elf: {
+    cleric: 5,
+    druid: 0,
+    fighter: 8,
+    ranger: 8,
+    magic: 8,
+    thief: 0,
+    assassin: 11,
+  },
+  halfling: {
+    fighter: 6,
+    thief: 0,
+  },
+  half_orc: {
+    cleric: 4,
+    fighter: 10,
+    thief: 8,
+    assassin: 0,
+  },
+  human: {
+    cleric: 0,
+    druid: 0,
+    fighter: 0,
+    paladin: 0,
+    ranger: 0,
+    magic: 0,
+    illusionist: 0,
+    thief: 0,
+    assassin: 0,
+    monk: 0,
+  },
+};
+const RACE_RULES = {
+  dwarf: {
+    name: 'Dwarf',
+    ability_mod: {
+      con: 1, cha: -1,
+    },
+    ability_limits: {
+      str: { min: 8, max: {
+        female: 17, male: 18,
+      } },
+      dex: { max: 17 },
+      cha: { max: 16 },
+      con: { min: 12 },
+    },
+    allowed_classes: {
+      fighter: 9,
+      thief: 0, // 0 = unlimited level cap
+      assassin: 9,
+    },
+    multi_classing: true,
+    saving_throws: {
+      combat_source: ['wand','staff','rod','spell'],
+      poison: true,
+      rate: 1,
+      per: 3.5,
+      ability: 'con',
+    },
+    languages: ['dwarven', 'gnome', 'goblin', 'kobold', 'orcish', 'common'],
+    language_limit: 2,
+    infravision: 60,
+    detection: {
+      slope: 0.75,
+      new_construction: 0.75,
+      tunnel: 0.75,
+      sliding_walls: 0.66,
+      pit_traps: 0.5,
+      falling_block_traps: 0.5,
+      stonework_traps: 0.5,
+      underground_depth: 0.5,
+    },
+    combat_to_hit_racial_enemies: {
+      amount: 1,
+      races: ['half-orcs', 'goblins', 'hobgoblins', 'orcs']
+    },
+    racial_enemy_combat_reduction: {
+      amount: 4,
+      races: ['ogres', 'trolls', 'ogre magi', 'giants', 'titans']
+    },
+  }
+};
+const RACE_EXPLANATIONS = {
+  dwarf: [
+    'The race of dwarves typically dwells in hilly or mountainous regions. As player characters, both dwarves and their cousins the "mountain dwarves" can be considered.',
+    'Dwarves are typically deep tan to light brown of skin, with ruddy cheeks and bright eyes (almost never blue). Their hair is brown, black or gray. They favor earth tones with small bits of bright color in their clothing. Although only 4 or so feet tall, they weigh no less than 150 pounds due to their stocky muscular build. They live for no less than 350 years on average.',
+    'It is possible for a dwarven character to opt to work simeltaneously in the fighter and thief classes; in the latter event the dwarf will be limited to the armor permitted a thief when performing any functions of that class. Experience will always be divided between the two classes also, even though the dwarf may no longer advance upwards in fighting ability level.',
+    'Because of their very nature, dwarves are non-magical and do not ever use magical spells. However, this nature gives them a bonus with regard to their saving throws against attacks by magic wands, staves, rods and spells. This bonus is +1 for every 3&frac12; points of constitution ability. Thus, if a dwarf had a constitution of 7 he or she would gain a +2 on dice rolls made as saving throws, at 14 constitution the bonus would be +4, and at 18 constitution the bonus would be the maximum normally possible, +5.',
+    'Similarly, dwarves have exceptional constitutional strength with regard to toxic substances, ingested or injected. Therefore, all dwarven characters make saving throws against poison in the same manner and with the same bonuses as they do against magical attacks from wands, staves, rods, and spells.',
+    'All dwarves are able to speak the following languages (q.v.): dwarven, gnome, goblin, kobold, and orcish; in addition, dwarven characters are able to speak the "common tongue" of all humankind. However, except for their alignment language, they are unable to learn more than two additional languages regardless of their intelligence ability.',
+    'Dwarves are able to see radiation in the infra-red spectrum, so they can see up to 60ft in the dark noting varying degrees of heat radiation. This ability is known as "infravision".',
+    'Dwarves are miners of great skill. They are able to detect the following facts when within 10ft or less of the particular phenomenon (except determination of approximate depth, which can be done at any distance):',
+    'Detect grade or slope in passage, upwards or downwards: 75% probability (d4, score 1-3)',
+    'Detect new construction or passage/tunnel: 75% probability',
+    'Detect sliding or shifting walls or rooms: 66&frac23;% probability (d6, score 1-4)',
+    'Detect traps involving pits, falling blocksand other stonework: 50% probability (d4, score 1-2 or d6, score 1-3)',
+    'Determine approximote depth underground: 50% probability',
+    'Note that the dwarven character must be actively seeking to determine the phenomenon in question in order to be able to determine the answer; the information does not simply spring to mind unbidden.',
+    'In melee combat, dwarves add 1 to their dice rolls to hit opponents who are half-orcs, goblins, hobgoblins, or orcs. When being attacked by ogres, trolls, ogre magi, giants, and/or titans, dwarves subtract 4 from their opponents "to hit" dice rolls because of the dwarves small size and combat ability against these much bigger creatures.',
+    'As has already been noted, dwarven characters get a bonus of 1 added to their initial constitution ability, and a penalty of 1 on their charisma score due to racial characteristics. It is very important to note the actual charisma score prior to racial adjustment, however, for dwarven characters do not suffer charisma penalties, nor are they limited to a 16 charisma maximum with regard to their own race. For example, let us suppose a player who has rolled a charisma score of 18 decides to have a dwarven character, thus reducing charisma score by 1 due to racial characteristics. However, the highest score possible for a dwarf is 16, so the character\'s charisma score is recorded as 16 (18), the parenthetical number being the actual score rolled. With regard to non-dwarven henchmen, the character is limited to a maximum of 8, but with regard to dwarves the character has a score of 18 charisma, so up to 15 henchmen would serve the character if the additional servitors (over and above 8) were themselves dwarves.'
+  ],
+  elf: [
+    'There are many sorts of elves, and descriptions of the differing types are found in the AD&D MONSTER MANUAL. Elven player characters are always considered to be high elves, the most common sort of elf.',
+    'An elven character can be multi-classed, i.e. a fighter/magic-user, a fighter/thief, a magic-user/thief, or a fighter/magic-user/thief. If the character is multi-classed, the following restrictions and strictures apply: Although able to operate freely with the benefits of armor, weapons, and magical items available to the classes the character is operating in, any thieving is restricted to the armor and weaponry usable by the thief class. All earned experience is always divided equally among the classes of the character, even though the charocter is no longer able to gain levels in one or more of the classes.',
+    'Elven characters have a 90% resistonce to sleep and charm spells (if these spells are cost upon them a percentile dice roll of 91% or better is required to allow the magic any chance of having an effect, and even then the saving throw against spells is allowed versus the charm spell).',
+    'When employing either a bow of any sort other than a crossbow, or a short or long sword, elven characters gain a bonus of +1 on their die rolls "to hit".',
+    'All elven characters are able to speak the following languoges in addition to that of their chosen alignment: elvish, gnome, holfling, goblin, hobgoblin, orcish, gnoll, and the "common tongue" of mankind. Elven characters of above 15 intelligence are able to learn one additional language for every point of intelligence over 15, i.e. a character with an 18 intelligence score could learn three additional languages (q.v.).',
+    'Elves have the ability to see into the infro-red spectrum, so they are able to see up to 60ft in darkness, noting varying degrees of heat radiation.',
+    'Secret or concealed doors are difficult to hide from elves. Merely passing within 10ft of the latter makes an elven character 16&frac23;% (1 in 6) likely to notice it. If actively searching for such doors, elven characters are 33&#8531;% (2 in 6) likely to find o secret door and 50% likely (3 in 6) to discover a concealed portal.',
+    'If alone and not in metal armor (or if well in advance--90ft or more--of a party which does not consist entirely of elves and/or halflings) an elven character moves so silently that he or she will surprise (q.v.) monsters 66&frac23;% (d6, 1 through 4) of the time unless some portal must be opened in order to confront the monster. In the latter case the chance for surprise drops to 33&#8531;% (d6, 1-2).',
+  ],
+  gnome: [
+    'A gnome\'s preferred habitation is an area of rolling, rocky hills, well-wooded and uninhabited by humans.',
+    'It is possible for a gnome character to be two classes at the some time (a fighter/illusionist, o fighter/thief, or an illusionist/thief, for example). In the latter case, the character is restricted to the wearing of leather armor, regardless of which class combination he or she has chosen, unless only fighting is performed by the character. As with any such multi-class character, gnomes with two charocter classes must always divide earned experience equally between levels, even though it might no longer be possible to advance upwards in level in one of the classes.',
+    'Similar to their cousins, the dwarves, gnomes are highly magic resistant. A gnome player character gains a bonus of +1 for every 3&frac12; points of constitution ability score, just as dwarven characters do. A constitution of 4 gains a +1, 7 gains a +2, 11 gains a +3, 14 gains a +4, and 18 gains a +5 bonus to saving throws versus magic wands, stoves, rods, and spells.',
+    'Gnome characters are able to speak the following languages in addition to their alignment language (q.v.) and the "common tongue" of humanity: dwarvish, gnome, halfling, goblin, kobold, and they can also communicate with any burrowing mammal (such as moles, bodgers, ground squirrels, etc.). Gnomes are unable to learn more than two languages in addition to those noted above, regardless of how high their intelligence score is.',
+    'Gnomes have infravision, the ability to see into the infra-red spectrum, so a gnome character is able to see up to 60ft in the dark, noting varying heat radiation.',
+    'Being miners of exceptional merit, gnomes are able to detect the following facts when within 10ft of the area to be examined, or at any time with respect to determination of their approximate depth underground:',
+    'Detect grade or slope in passage upwards or downwards: 80% probability (d10, score 1-8)',
+    'Detect unsafe walls, ceilings, or floors: 70% probability (d10, score 1-7)',
+    'Determine approximate depth underground: 60% probability (d10, score 1-6)',
+    'Determinedirection of travel underground: 50% probobility (dANY, score any half)',
+    'It is important to note that the gnome must be actively seeking to determine the matter in question. The phenomenon does not otherwise become apparent to the character, for he or she must concentrate on the subiect to get some form of answer.',
+    'In melee combat, gnome characters add 1 to their dice rolls to hit opponents who are kobolds or goblins. When being attacked by gnolls, bugbears, ogres, trolls, ogre magi, giants, and/or titans, gnome characters subtract 4 from their opponents "to hit" dice rolls because of the gnomes small size and their combat skill against these much bigger creatures.',
+  ],
+  half_elf: [
+    'Half-elves do not form a race unto themselves, but rather they can be found amongst both elvenkind and men.',
+    'A character of half-elven race can opt to become a multi-classed individual, i.e. cleric/fighter, cleric/ranger, cleric/magic-user, fighter/magic-user, fighte/thief, magic-user/thief, cleric/fighter/magic-user, or a fighter/magic-user/thief. Half-elven characters who choose the cleric as one of their multi-classes aren\'t limited by that class\' proscriptions upon weapons usable, but they are quite restricted in level. Half-elven characters who choose the thief class as one of their multi-roles are limited to the weaponry and armor of that class when operating as a thief. All earned experience is always divided evenly between the classes of the multi-classed character, even though the character is no longer able to gain levels in one or more of the classes.',
+    'Half-elven characters have a 30% resistance to sleep and charm spells (if the spells are cast upon them, a percentile dice roll of 31% or better is required to allow the magic any chance of having an effect, and even then the saving throw against spells is allowed versus the charm spell).',
+    'All half-elven characters are able to speak the "common tongue" of men, their alignment language (q.v.), and the following: elvish, gnome, halfling, goblin, hobgoblin, orcish, and gnoll. Half-elven characters of above 16 intelligence are able to learn one additional language for every point of intelligence above 16, so that a 17 intelligence indicates the character can learn one additional language, and an 18 intelligence indicates two languages can be learned in addition to those listed above.',
+    'Half-elves have the ability to see into the infra-red spectrum, so they are able to see up to 60ft in darkness, noting varying degrees of heat radiation.',
+    'Secret or concealed doors are difficult to hide from half-elves, just as they are noticeable by elves. Merely passing within 10ft of a concealed door gives the half-elven character a 1 in 6 chance (16&frac23;%) chance of spotting it. If the character is actively seeking to discover such doors, he or she has a 2 in 6 chance (33&#8531;%) of spotting a secret door and a 3 in 6 chance (50%) of locating a concealed door.',
+  ],
+  halfling: [
+    'Halflings are very much like small humans, thus their name. As player characters, it is assumed that any of the sub-races of the race of halflings can be considered as that of the halfling character in question.',
+    'A character of the halfling race can be a fighter, a thief, or a fighter/thief. As halflings are unable to work beyond 6th level as fighters, it is most probable that the character will be a thief or a multi-classedfighter/thief. In the latter case the character is limited to the armor and weaponry of a thief whenever any such functions are to be performed during the course of an adventure. Furthermore, earned experience is always divided evenly between the two classes, even though the character may no longer be able to gain additional levels as a fighter.',
+    'All halfling characters have a high resistance to magic spells, so for every 3&frac12; points of constitution ability the character possesses, he or she gains a +1 on saving throws versus wands, staves, rods, and spells. This converts to the following bonuses for constitution: 4-6 = +1, 7-10 = +2, 11-13 = +3, 14-17 = +4, and 18 = +5.',
+    'As halflings also have a similar resistance to poisons of all sorts, they gain a constitution bonus identical to that for saving throws versus magical attacks when they make saving throws versus poison, i.e. +1 to +5 depending on constitution score.',
+    'All halfling characters are able to speak the following languages in addition to mankind\'s "common tongue" and the alignment language: dwarven, elven, gnome, goblin, halfling, and orcish. Halflings with intelligence above 16 can learn one additional language for every point of intelligence they possess above the 16 minimum, so at 17 intelligence the character can learn one additional language, and at 18 intelligence two can be learned.',
+    'Certain halfling characters have infravision. Those with mixed blood are assumed to have infravision which functions up to 30ft distant, while those of pure Stoutish blood are able to see heat radiation variation at up to 60ft (normal infravision).',
+    'Similarly, halflings of mixed type and those of pure Stoutish blood are able to note if a passage is an up or down grade 75% (d4, 1-3) of the time, and they can determine direction 50% of the time. Note that these abilities function only when the character is concentrating on the desired information to the exclusion of all other thought and activity.',
+    'If alone (or well in advance 90ft or more of a party which does not consist entirely of halflings or elves not in metal armor) and not in metal armor, halfling characters are able to move very silently; thus, if they do not have to open some form of door or other screen, they will surprise (q.v.) a monster 66&frac23;% (d6, 1-4) of the time. If a door must be opened, chance for surprise drops to 33&#8531;% (d6, 1-2).',
+  ],
+  half_orc: [
+    'Orcs are fecund and create many cross-breeds, most of the offspring of such being typically orcish. However, some one-tenth of orc-human mongrels are sufficiently non-orcish to pass for human.',
+    'As it is assumed that player characters which are of half-orc race are within the superior 10%, they have certain advantages. It is possible for a half-orc character to operate in two classes at the same time: cleric/fighter, cleric/thief, cleric/assassin, fighter/thief, or fighter/assassin. When playing a multi-classed character, the half-orc must abide by the restrictions of the least favorable class with regard only to armor. All earned experience is always divided equally between the player\'s two classes, even though the character might no longer be able to progress upwards in level in one of the two classes.',
+    'Half-orc characters are able to speak the "common tongue" of humanity, their alignment language, and orcish as well. These characters are able to learn a maximum of two additional languages.',
+    'Half-orcs have infravision, so that they can detect varying degrees of heat radiation up to 60ft distant in the dark.',
+    'The racial CHARISMA penalty is in regard to those non-player character henchmen who are not themselves of half-orc race, so the initial, unaltered, charisma ability score should be recorded (cf. Dwarves).',
+  ],
+  human: [
+    'Human characters are neither given penalties nor bonuses, as they are established as the norm upon which these subtractions or additions for racial stock are based. Human characters are not limited as to what class of character they can become, nor do they have any maximum limit--other than that intrinsic to the class--of level they can attain within a class. As they are the rule rather than the exception, the basic information given always applies to humans, and racial changes are noted for differences as applicable for non-human or part-human stocks.',
+  ],
+};
+const CLASS_ABILITY_MINIMUMS = {
+  cleric: {
+    str: 6,
+    int: 6,
+    wis: 9,
+    dex: 3,
+    con: 6,
+    cha: 6,
+  },
+  druid: {
+    str: 6,
+    int: 6,
+    wis: 12,
+    dex: 6,
+    con: 6,
+    cha: 15,
+  },
+  fighter: {
+    int: 3,
+    str: 9,
+    wis: 6,
+    dex: 6,
+    con: 7,
+    cha: 6,
+  },
+  paladin: {
+    str: 12,
+    int: 9,
+    wis: 13,
+    dex: 6,
+    con: 9,
+    cha: 17,
+  },
+  ranger: {
+    str: 13,
+    int: 13,
+    wis: 14,
+    dex: 6,
+    con: 14,
+    cha: 6,
+  },
+  magic: {
+    str: 3,
+    int: 9,
+    wis: 6,
+    dex: 6,
+    con: 6,
+    cha: 6,
+  },
+  illusionist: {
+    str: 3,
+    int: 15,
+    wis: 6,
+    dex: 16,
+    con: 3,
+    cha: 6,
+  },
+  thief: {
+    str: 6,
+    int: 6,
+    wis: 3,
+    dex: 9,
+    con: 6,
+    cha: 6,
+  },
+  assassin: {
+    str: 12,
+    int: 11,
+    wis: 6,
+    dex: 12,
+    con: 6,
+    cha: 3,
+  },
+  monk: {
+    str: 15,
+    int: 6,
+    wis: 15,
+    dex: 15,
+    con: 11,
+    cha: 6,
+  },
+};
+const RACISM = {
+  dwarf: {
+    dwarf: 3,
+    elf: -1,
+    gnome: 2,
+    half_elf: 0,
+    halfling: 2,
+    half_orc: -2,
+    human: 0,
+  },
+  elf: {
+    dwarf: -1,
+    elf: 3,
+    gnome: 1,
+    half_elf: 2,
+    halfling: 1,
+    half_orc: -1,
+    human: 0,
+  },
+  gnome: {
+    dwarf: 2,
+    elf: 1,
+    gnome: 3,
+    half_elf: 1,
+    halfling: 2,
+    half_orc: -2,
+    human: 0,
+  },
+  half_elf: {
+    dwarf: 0,
+    elf: 3,
+    gnome: 1,
+    half_elf: 3,
+    halfling: 0,
+    half_orc: -1,
+    human: 1,
+  },
+  halfling: {
+    dwarf: 2,
+    elf: 2,
+    gnome: 1,
+    half_elf: 0,
+    halfling: 3,
+    half_orc: 0,
+    human: 0,
+  },
+  half_orc: {
+    dwarf: -2,
+    elf: -1,
+    gnome: -2,
+    half_elf: -1,
+    halfling: 0,
+    half_orc: 3,
+    human: 1,
+  },
+  human: {
+    dwarf: 0,
+    elf: 0,
+    gnome: 0,
+    half_elf: 1,
+    halfling: 0,
+    half_orc: 0,
+    human: 3,
+  },
+};
+const CLASS_RULES = {
+  cleric: {
+    name: 'Cleric',
+    hit_die: 'd8',
+    max_hit_dice: 8,
+    spells_at: 1, // 1 = right away, 0 = never
+    level_maximum: 0, // 0 = infinity
+    armor: 'any',
+    shield: 'any',
+    weapons: ['club','flail','hammer','mace','staff'],
+    oil: true,
+    poison: false,
+    ability_minimums: {
+      str: 6, int: 6,
+      wis: 9, dex: 3,
+      con: 6, cha: 6,
+    },
+    xp_bonus: {
+      wis: 16,
+    },
+    allowed_alignments: ['lg','ln','le','ng','ne','cg','cn','ce'],
+    xp: {
+      1 : {
+        title: 'Acolyte',
+        start: 0,
+        hp: 'd8',
+      },
+      2 : {
+        title: 'Adept',
+        start: 1501,
+        hp: 'd8',
+      },
+      3 : {
+        title: 'Priest',
+        start: 3001,
+        hp: 'd8',
+      },
+      4 : {
+        title: 'Curate',
+        start: 6001,
+        hp: 'd8',
+      },
+      5 : {
+        title: 'Curate',
+        start: 13001,
+        hp: 'd8',
+      },
+      6 : {
+        title: 'Canon',
+        start: 27501,
+        hp: 'd8',
+      },
+      7 : {
+        title: 'Lama',
+        start: 55001,
+        hp: 'd8',
+      },
+      8 : {
+        title: 'Patriarch',
+        start: 110001,
+        hp: 'd8',
+      },
+      9 : {
+        title: 'High Priest',
+        start: 225001,
+        hp: 'd8',
+      },
+      10 : {
+        title: 'High Priest',
+        start: 450001,
+        hp: 2,
+      },
+      11 : {
+        title: 'High Priest',
+        start: 675001,
+        hp: 2,
+      },
+      12 : {
+        title: 'High Priest',
+        start: 900001,
+        hp: 2,
+      },
+      13 : {
+        title: 'High Priest',
+        start: 900001 + (225000 * 1),
+        hp: 2,
+      },
+      14 : {
+        title: 'High Priest',
+        start: 900001 + (225000 * 2),
+        hp: 2,
+      },
+      15 : {
+        title: 'High Priest',
+        start: 900001 + (225000 * 3),
+        hp: 2,
+      },
+    },
+    spell_count: {
+      1 :  { 1: 1 },
+      2 :  { 1: 2 },
+      3 :  { 1: 2, 2: 1 },
+      4 :  { 1: 3, 2: 2 },
+      5 :  { 1: 3, 2: 3, 3: 1 },
+      6 :  { 1: 3, 2: 3, 3: 2 },
+      7 :  { 1: 3, 2: 3, 3: 2, 4: 1 },
+      8 :  { 1: 3, 2: 3, 3: 3, 4: 2 },
+      9 :  { 1: 4, 2: 4, 3: 3, 4: 2, 5: 1 },
+      10 : { 1: 4, 2: 4, 3: 3, 4: 3, 5: 2 },
+      11 : { 1: 5, 2: 4, 3: 4, 4: 3, 5: 2, 6: 1 },
+      12 : { 1: 6, 2: 5, 3: 5, 4: 3, 5: 2, 6: 2 },
+      13 : { 1: 6, 2: 6, 3: 6, 4: 4, 5: 2, 6: 2 },
+      14 : { 1: 6, 2: 6, 3: 6, 4: 5, 5: 3, 6: 2 },
+      15 : { 1: 7, 2: 7, 3: 7, 4: 5, 5: 4, 6: 2 },
+      16 : { 1: 7, 2: 7, 3: 7, 4: 6, 5: 5, 6: 3, 7: 1 },
+    },
+    spell_limits: { 6: { wis: 17 }, 7: { wis: 18 }},
+  },
+  druid: {
+    name: 'Druid',
+    hit_die: 'd8',
+    max_hit_dice: 14,
+    spells_at: 1, // 1 = right away, 0 = never
+    level_maximum: 14, // 0 = infinity
+    armor: 'leather',
+    shield: 'wood',
+    weapons: ['club','dagger','dart','hammer','scimitar','sling','spear','staff'],
+    oil: true,
+    poison: true,
+  },
+  fighter: {
+    name: 'Fighter',
+    hit_die: 'd10',
+    max_hit_dice: 9,
+    spells_at: 0, // 1 = right away, 0 = never
+    level_maximum: 0, // 0 = infinity
+    armor: 'any',
+    shield: 'any',
+    weapons: 'any',
+    oil: true,
+    poison: true,
+  },
+  paladin: {
+    name: 'Paladin',
+    hit_die: 'd10',
+    max_hit_dice: 9,
+    spells_at: 9, // 1 = right away, 0 = never
+    level_maximum: 0, // 0 = infinity
+    armor: 'any',
+    shield: 'any',
+    weapons: 'any',
+    oil: true,
+    poison: false,
+  },
+  ranger: {
+    name: 'Ranger',
+    hit_die: 'd8',
+    max_hit_dice: 10,
+    extra_starting_hit_die: true,
+    spells_at: 8, // 1 = right away, 0 = never
+    level_maximum: 0, // 0 = infinity
+    armor: 'any',
+    shield: 'any',
+    weapons: 'any',
+    oil: true,
+    poison: true,
+  },
+  magic: {
+    name: 'Magic-User',
+    hit_die: 'd4',
+    max_hit_dice: 11,
+    spells_at: 1, // 1 = right away, 0 = never
+    level_maximum: 0, // 0 = infinity
+    armor: 'none',
+    shield: 'none',
+    weapons: ['dagger','dart','staff'],
+    oil: true,
+    poison: true,
+  },
+  illusionist: {
+    name: 'Illusionist',
+    hit_die: 'd4',
+    max_hit_dice: 10,
+    spells_at: 1, // 1 = right away, 0 = never
+    level_maximum: 0, // 0 = infinity
+    armor: 'none',
+    shield: 'none',
+    weapons: ['dagger','dart','staff'],
+    oil: true,
+    poison: true,
+  },
+  thief: {
+    name: 'Thief',
+    hit_die: 'd6',
+    max_hit_dice: 10,
+    spells_at: 10, // 1 = right away, 0 = never
+    level_maximum: 0, // 0 = infinity
+    armor: 'leather',
+    shield: 'none',
+    weapons: ['club','dagger','dart','sling','sword'],
+    oil: true,
+    poison: true,
+  },
+  assassin: {
+    name: 'Assassin',
+    hit_die: 'd6',
+    max_hit_dice: 15,
+    spells_at: 12, // 1 = right away, 0 = never
+    level_maximum: 14, // 0 = infinity
+    armor: 'leather',
+    shield: 'any',
+    weapons: 'any',
+    oil: true,
+    poison: true,
+  },
+  monk: {
+    name: 'Monk',
+    hit_die: 'd4',
+    max_hit_dice: 17,
+    extra_starting_hit_die: true,
+    spells_at: 0, // 1 = right away, 0 = never
+    level_maximum: 17, // 0 = infinity
+    armor: 'none',
+    shield: 'none',
+    weapons: ['bo stick','club','crossbow','dagger','hand axe','javelin','jo stick','pole arm','spear','staff'],
+    oil: false,
+    poison: true,
+  },
+};
+function roll(dieString) {
+  let dice = parseInt(dieString.split("d")[0]);
+  let type = parseInt(dieString.split("d")[1]);
+  let sum = 0;
+  let rolls = [];
+  for (let i = 0; i< dice; i++) {
+    const result = (1+ Math.floor(Math.random() * type));
+    rolls.push(result);
+    sum += result;
+  }
+  return {sum, rolls};
+}
+document.addEventListener("DOMContentLoaded", () => {
+  // render functions
+  const renderRaceDetails = () => {
+    if (RACE_EXPLANATIONS[state.race]) {
+      document.getElementById("racial_explanation").innerHTML = RACE_EXPLANATIONS[state.race].map(e => `<p>${e}</p>`).join("");
+    } else {
+      document.getElementById("racial_explanation").innerHTML = "";
+    }
+  };
+  renderNodes.push(renderRaceDetails);
+
+  const renderRaceBonuses = () => {
+    let html = "";
+    if (RACE_BONUS[state.race]) {
+      for (let k in RACE_BONUS[state.race]) {
+        const v = RACE_BONUS[state.race][k];
+        html += `${ABILITY_NAMES[k]}: ${v > 0 ? '+' : ''}${v}<br/>`;
+      }
+    }
+    document.getElementById("racial_bonus").innerHTML = html;
+    if (html === "") {
+      document.getElementById("racial_bonus").parentElement.classList.toggle("hide", true);
+    } else {
+      document.getElementById("racial_bonus").parentElement.classList.toggle("hide", false);
+    }
+  };
+  renderNodes.push(renderRaceBonuses);
+
+  const renderGenderNote = () => {
+    document.getElementById("female_note").classList.toggle("hide", state.gender === "male");
+  };
+  renderNodes.push(renderGenderNote);
+
+  const renderAllowedClassNote = () => {
+    if (state.step < 4) { return; }
+    let note = "any class, no level limitations";
+    if (state.race !== 'human') {
+      note = "";
+      Object.keys(RACE_ALLOWED_CLASSES[state.race]).map(k => {
+        const maxLvl = RACE_ALLOWED_CLASSES[state.race][k];
+        note += `${CLASS_NAMES[k]} (${maxLvl === 0 ? 'no level cap' : 'max level '+maxLvl})<br/>`;
+      })
+    }
+    document.getElementById("allowed_class_note").innerHTML = note;
+  };
+  renderNodes.push(renderAllowedClassNote);
+
+  const renderRollResults = () => {
+    for (let i = 0; i < state.scores.length; i++) {
+      const elem = document
+        .querySelector(`#roll_results .rolled-score[data-score-index="${i}"]`);
+      elem.classList.toggle("hide", false);
+      elem.textContent = `${state.scores[i]} (from raw rolls ${state.originalRolls[i]})`;
+      elem.classList.toggle("selected", false);
+      if (state.currentlySelectedScore === i) {
+        elem.classList.toggle("selected");
+      }
+      elem.classList.toggle("assigned", false);
+      for (let k in state.abilityAssignment) {
+        if (state.abilityAssignment[k] === i) {
+          elem.classList.toggle("assigned", true);
+        }
+      }
+    }
+  };
+  renderNodes.push(renderRollResults);
+
+  const renderStep = () => {
+    for (let i = 1; i <= 100; i++) {
+      const elem = document.querySelector("div.step"+i);
+      if (elem) {
+        elem.classList.toggle("hide", i > state.step);
+      }
+    }
+  };
+  renderNodes.push(renderStep);
+
+  const renderAbilities = () => {
+    document.querySelectorAll(".ability-score").forEach(item => {
+      const key = item.getAttribute("data-ability-key");
+      let value = "";
+      if (state.abilityAssignment[key] !== null) {
+        value = ""+state.scores[state.abilityAssignment[key]];
+      }
+      item
+        .querySelector("span.assigned-score")
+        .textContent = value;
+    });
+  };
+  renderNodes.push(renderAbilities);
+
+  const renderRaceChoices = () => {
+    if (state.step < 4) return;
+    const elem = document.getElementById("racial_select");
+    const errElem = document.getElementById("disallowed_race_explanations");
+    let errHtml = "";
+    let extraErrHtml = "";
+    let html = "";
+    let needToRender = false;
+    for (let r in RACE_NAMES) {
+      const name = RACE_NAMES[r];
+      let raceIsNotAllowed = false;
+      for (let n in ABILITY_NAMES) {
+        const currentAbility = state.scores[state.abilityAssignment[n]];
+        const limits = RACE_ABILITY_LIMITS[r][n];
+        if (!limits) {
+          continue;
+        }
+        if (limits.max && r === state.race) {
+          if (typeof limits.max === 'object') {
+            if (limits.max[state.gender] < currentAbility) {
+              extraErrHtml += `${name} caps ${ABILITY_NAMES[n]} at ${limits.max[state.gender]} for ${GENDERS[state.gender]} (currently ${currentAbility}). Your ${ABILITY_NAMES[n]} score will be lowered to match.<br/>`;
+            }
+          } else {
+            if (limits.max < currentAbility) {
+              extraErrHtml += `${name} caps ${ABILITY_NAMES[n]} at ${limits.max} (currently ${currentAbility}). Your ${ABILITY_NAMES[n]} score will be lowered to match.<br/>`;
+            }
+          }
+        } else if (limits.min) {
+          if (limits.min > currentAbility) {
+            errHtml += `${name} requires ${ABILITY_NAMES[n]} (currently ${currentAbility}) of ${limits.min} or more.<br/>`;
+            raceIsNotAllowed = true;
+          }
+        }
+      }
+      if (raceIsNotAllowed) {
+        if (state.race === r) {
+          state.race = 'human';
+          needToRender = true;
+        }
+      } else {
+        html += `<option value="${r}">${name}</option>`;
+      }
+    }
+    elem.innerHTML = html;
+    elem.value = state.race;
+    errElem.innerHTML = extraErrHtml + errHtml;
+    if (extraErrHtml === "" && errHtml === "") {
+      errElem.parentElement.classList.toggle("hide", true);
+    } else {
+      errElem.parentElement.classList.toggle("hide", false);
+    }
+    if (needToRender) { render(); }
+  };
+  renderNodes.push(renderRaceChoices);
+
+  const renderClassChoices = () => {
+    if (state.step < 4) return;
+    const elem = document.getElementById("class_select");
+    const errElem = document.getElementById("racial_class_level_limits");
+    let errHtml = "";
+    let html = "";
+    let needToRender = false;
+    const allowed = Object.keys(RACE_ALLOWED_CLASSES[state.race]);
+    for (let i = 0; i < allowed.length; i++) {
+      const classKey = allowed[i];
+      const className = CLASS_NAMES[classKey];
+      const limits = CLASS_ABILITY_MINIMUMS[classKey];
+      let meetsAbilityMinimums = true; 
+      for (let ability in limits) {
+        const score = state.scores[state.abilityAssignment[ability]];
+        if (limits[ability] > score) {
+          errHtml += `${className}: ${ABILITY_NAMES[ability]} below minimum of ${limits[ability]}.<br/>`;
+          meetsAbilityMinimums = false;
+        }
+      }
+      if (meetsAbilityMinimums) {
+        html += `<option value="${classKey}">${className}</option>`;
+      }
+    }
+    elem.innerHTML = html;
+    elem.value = state.klass;
+    errElem.innerHTML = errHtml;
+    if (needToRender) { render(); }
+  };
+  renderNodes.push(renderClassChoices);
+
+  // event listeners
+  const nameInput = document.getElementById("name");
+  nameInput.addEventListener("keyup", (e) => {
+    state.name = e.target.value;
+    if (state.step === 1) {
+      state.step = 2;
+    }
+    render();
+  });
+
+  const classSelect = document.getElementById("class_select");
+  classSelect.addEventListener("change", (e) => {
+    state.klass = e.target.value;
+    render();
+  });
+
+  const raceSelect = document.getElementById("racial_select");
+  raceSelect.addEventListener("change", (e) => {
+    state.race = e.target.value;
+    state.klass = '';
+    render();
+  });
+
+  const genderSelect = document.getElementById("gender_select");
+  genderSelect.addEventListener("change", (e) => {
+    state.gender = e.target.value;
+    render();
+  });
+
+  const rollBtn = document.getElementById("roll_scores_btn");
+  rollBtn.addEventListener("click", (e) => {
+    if (!state.scoresRolled) {
+      for (let i = 0; i < 6; i++) {
+        const {sum, rolls} = roll("4d6");
+        state.originalRolls.push(rolls.join(", "));
+        const score = rolls.sort().splice(1).reduceRight((i,j) => i+j, 0);
+        state.scores.push(score);
+      }
+      state.scoresRolled = true;
+      state.step = 3;
+    } else {
+      alert("already rolled, you cheater");
+    }
+    render();
+  });
+
+  document.querySelectorAll(".rolled-score").forEach(item => {
+    item.addEventListener("click", e => {
+      const scoreIndex = parseInt(e.target.getAttribute("data-score-index"));
+      if (scoreIndex == state.currentlySelectedScore) {
+        state.currentlySelectedScore = null;
+      } else {
+        state.currentlySelectedScore = scoreIndex;
+      }
+      render();
+    })
+  });
+
+  document.querySelectorAll(".ability-score").forEach(item => {
+    item.addEventListener("click", e => {
+      if (state.currentlySelectedScore === null) {
+        return alert("click on a score you rolled first");
+      }
+      let elem = e.target;
+      if (e.target.localName === 'span') {
+        elem = e.target.parentElement;
+      }
+      const abilityKey = elem.getAttribute("data-ability-key");
+      console.log(elem, abilityKey);
+      // clear previous abilities which were assigned this score
+      for (let k in state.abilityAssignment) {
+        if (state.abilityAssignment[k] === state.currentlySelectedScore) {
+          state.abilityAssignment[k] = null;
+        }
+      }
+      state.abilityAssignment[abilityKey] = state.currentlySelectedScore;
+      state.currentlySelectedScore = null;
+      let allAssigned = true;
+      for (let k in state.abilityAssignment) {
+        if (state.abilityAssignment[k] === null) {
+          allAssigned = false;
+        }
+      }
+      if (allAssigned) {
+        state.step = 4;
+      } else {
+        state.step = 3;
+      }
+      render();
+    })
+  })
+
+  // initial render
+  render();
+});
+</script>
+  </head>
+
+  <body>
+   <div class="main-content">
+    <h1>AD&D 1e Character Creator</h1>
+    <h3>Basic Info</h3>
+    <p style="display: flex;">
+      <strong style="width: 70px">Name</strong>
+      <input id="name" type="text" style="width: 200px">
+    </p>
+    <p style="display: flex;">
+      <strong style="width: 70px">Gender</strong>
+      <select id="gender_select" style="width: 200px; height: 19px">
+        <option value="male">Male</option>
+        <option value="female">Female</option>
+      </select>
+      <i id="female_note" class="hide" style="margin-left: 10px; width: 500px;">Note that female characters typically have slightly lower maximum strength scores than male characters are allowed, but are otherwise equal.</i>
+    </p>
+    <div class="hide step2">
+      <h3>Abilities</h3>
+      <p>All scores are recorded and arranged in the order the player desires. 4d6 are rolled, and the lowest die (or one of the lower) is discarded.</p>
+      <button id="roll_scores_btn">roll</button>
+      <div style="display: flex;">
+        <div style="width: 32%">
+          <p style="font-weight: bold">Scores</p>
+          <ul id="roll_results">
+            <li class="rolled-score hide" data-score-index="0"></li>
+            <li class="rolled-score hide" data-score-index="1"></li>
+            <li class="rolled-score hide" data-score-index="2"></li>
+            <li class="rolled-score hide" data-score-index="3"></li>
+            <li class="rolled-score hide" data-score-index="4"></li>
+            <li class="rolled-score hide" data-score-index="5"></li>
+          </ul>
+        </div>
+        <div class="hide step3">
+          <p>Assign your scores to abilities:</p>
+          <ul>
+            <li class="ability-score" data-ability-key="str">
+              <span>STRENGTH</span>
+              <span class="assigned-score"></span>
+            </li>
+            <li class="ability-score" data-ability-key="int">
+              <span>INTELLIGENCE</span>
+              <span class="assigned-score"></span>
+            </li>
+            <li class="ability-score" data-ability-key="wis">
+              <span>WISDOM</span>
+              <span class="assigned-score"></span>
+            </li>
+            <li class="ability-score" data-ability-key="dex">
+              <span>DEXTERITY</span>
+              <span class="assigned-score"></span>
+            </li>
+            <li class="ability-score" data-ability-key="con">
+              <span>CONSTITUTION</span>
+              <span class="assigned-score"></span>
+            </li>
+            <li class="ability-score" data-ability-key="cha">
+              <span>CHARISMA</span>
+              <span class="assigned-score"></span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="step4 hide">
+      <h3>
+        Race
+        <select id="racial_select"></select>
+      </h3>
+      <div id="race_details" style="display: flex;">
+        <div>
+          <h4>Race Options Note</h4>
+          <p id="disallowed_race_explanations"></p>
+        </div>
+        <div>
+          <h4>Allowed Classes</h4>
+          <p id="allowed_class_note"></p>
+        </div>
+        <div class="hide">
+          <h4>Racial Ability Bonus</h4>
+          <p id="racial_bonus"></p>
+        </div>
+      </div>
+      <div id="racial_explanation"></div>
+      <div>
+        <h3>
+          Class
+          <select id="class_select"></select>
+        </h3>
+        <p id="racial_class_level_limits"></p>
+      </div>
+    </div>
+   </div>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+body { font-family: Luminari, fantasy; margin: 0; padding: 0; background-color: #eee; }
+p { font-family: fantasy; }
+li { font-family: Trebuchet MS, sans-serif; }
+div.main-content { width: 800px; margin-left: auto; margin-right: auto; background-color: white; margin-top: 30px; min-height: 500px; padding: 10px 20px 0 20px; }
+.hide { display: none; }
+.rolled-score:hover { background-color: yellow; cursor: pointer; }
+.rolled-score.selected { color: white; background-color: green; }
+.rolled-score.assigned { text-decoration: line-through; }
+.ability-score:hover { background-color: yellow; cursor: pointer; }
+.assigned-score { font-weight: bold; }
